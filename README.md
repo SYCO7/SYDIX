@@ -1,6 +1,6 @@
-# HalluGuard
+# SYDIX
 
-HalluGuard is a middleware package that detects and corrects potentially hallucinated LLM responses before returning them to callers. It supports Ollama and OpenAI-compatible endpoints, concurrent detector checks, bounded retry correction, and optional local SQLite pattern memory.
+SYDIX is a middleware package that detects and corrects potentially hallucinated LLM responses before returning them to callers. It supports Ollama and OpenAI-compatible endpoints, concurrent detector checks, bounded retry correction, and optional local SQLite pattern memory.
 
 ## Requirements
 
@@ -25,9 +25,9 @@ ollama pull llama3.2
 ## Python usage
 
 ```python
-from halluguard import HalluGuard
+from sydix import SYDIX
 
-guard = HalluGuard(
+guard = SYDIX(
     model="ollama/llama3.2",
     detectors=["nli", "self_consistency"],
     max_retries=3,
@@ -45,7 +45,7 @@ For an asynchronous application, use `await guard.chat_async(prompt)`.
 ## CLI
 
 ```bash
-halluguard run --model ollama/llama3.2 --memory on
+sydix run --model ollama/llama3.2 --memory on
 ```
 
 ## Development

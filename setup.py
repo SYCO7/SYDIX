@@ -1,7 +1,7 @@
 from setuptools import find_packages, setup
 
 setup(
-    name="halluguard",
+    name="sydix",
     version="0.1.0",
     description="LLM hallucination detection and correction middleware",
     packages=find_packages(),
@@ -14,5 +14,5 @@ setup(
         "typer",
         "rich",
     ],
-    entry_points={"console_scripts": ["halluguard=halluguard.sdk.cli:app"]},
+    entry_points={"console_scripts": ["sydix=sydix.sdk.cli:app"]},
 )

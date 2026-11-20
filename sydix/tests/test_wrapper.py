@@ -1,6 +1,6 @@
 import pytest
 
-from halluguard.core.wrapper import HalluGuard, HalluResponse
+from sydix.core.wrapper import SYDIX, SYDIXResponse
 
 
 class FakeConnector:
@@ -14,24 +14,24 @@ class FakeConnector:
 
 class FlagDetector:
     async def detect(self, prompt: str, response: str):
-        from halluguard.detectors.base import DetectionResult
+        from sydix.detectors.base import DetectionResult
 
         return DetectionResult(True, 1.0, "unsupported claim")
 
 
 @pytest.mark.asyncio
 async def test_clean_response(monkeypatch):
-    guard = HalluGuard("ollama/test", detectors=[], max_retries=1, memory=False)
+    guard = SYDIX("ollama/test", detectors=[], max_retries=1, memory=False)
     guard.connector = FakeConnector()
     response = await guard.chat_async("test")
-    assert isinstance(response, HalluResponse)
+    assert isinstance(response, SYDIXResponse)
     assert response.answer == "answer"
     assert response.was_corrected is False
 
 
 @pytest.mark.asyncio
 async def test_flagged_response_is_corrected(monkeypatch):
-    guard = HalluGuard("ollama/test", detectors=[FlagDetector()], max_retries=1, memory=False)
+    guard = SYDIX("ollama/test", detectors=[FlagDetector()], max_retries=1, memory=False)
     guard.connector = FakeConnector()
     response = await guard.chat_async("test")
     assert response.was_corrected is True

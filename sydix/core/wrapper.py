@@ -13,13 +13,13 @@ from ..memory.session_memory import SessionMemory
 
 
 @dataclass
-class HalluResponse:
+class SYDIXResponse:
     answer: str
     was_corrected: bool = False
     correction_reason: str = ""
 
 
-class HalluGuard:
+class SYDIX:
     def __init__(
         self,
         model: str,
@@ -60,7 +60,7 @@ class HalluGuard:
                 result.append(ConfidenceProbe(self.connector))
         return result
 
-    async def chat_async(self, prompt: str) -> HalluResponse:
+    async def chat_async(self, prompt: str) -> SYDIXResponse:
         raw_answer = await self.connector.chat(prompt)
         corrected = False
         correction_reason = ""
@@ -68,7 +68,7 @@ class HalluGuard:
         for attempt in range(self.max_retries + 1):
             detection = await self.interceptor.intercept(raw_answer, prompt)
             if not detection["flagged"]:
-                return HalluResponse(raw_answer, corrected, correction_reason)
+                return SYDIXResponse(raw_answer, corrected, correction_reason)
 
             correction_reason = "; ".join(detection["reasons"])
             corrected = True
@@ -77,7 +77,7 @@ class HalluGuard:
                 self.session_memory.add(topic, correction_reason)
 
             if attempt >= self.max_retries:
-                return HalluResponse(
+                return SYDIXResponse(
                     "I can't reliably verify this response. Please rephrase or provide a source.",
                     True,
                     correction_reason,
@@ -89,15 +89,15 @@ class HalluGuard:
             )
             raw_answer = await self.connector.chat(correction_prompt)
 
-        return HalluResponse(raw_answer, corrected, correction_reason)
+        return SYDIXResponse(raw_answer, corrected, correction_reason)
 
-    def chat(self, prompt: str) -> HalluResponse:
+    def chat(self, prompt: str) -> SYDIXResponse:
         try:
             asyncio.get_running_loop()
         except RuntimeError:
             return asyncio.run(self.chat_async(prompt))
 
         raise RuntimeError(
-            "HalluGuard.chat() cannot run inside an active event loop; "
-            "use await HalluGuard.chat_async(prompt)"
+            "SYDIX.chat() cannot run inside an active event loop; "
+            "use await SYDIX.chat_async(prompt)"
         )

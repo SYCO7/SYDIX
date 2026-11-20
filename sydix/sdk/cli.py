@@ -1,9 +1,9 @@
 import typer
 from rich.console import Console
 
-from .python_sdk import HalluGuard
+from .python_sdk import SYDIX
 
-app = typer.Typer(help="Run HalluGuard middleware from the terminal.")
+app = typer.Typer(help="Run SYDIX middleware from the terminal.")
 console = Console()
 
 
@@ -13,7 +13,7 @@ def run(
     memory: str = typer.Option("on", "--memory"),
 ):
     detector_names = ["nli", "self_consistency"]
-    guard = HalluGuard(
+    guard = SYDIX(
         model=model,
         detectors=detector_names,
         max_retries=3,

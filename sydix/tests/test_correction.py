@@ -1,7 +1,7 @@
 import pytest
 
-from halluguard.correction.fallback import fallback_response
-from halluguard.correction.self_correct import self_correct
+from sydix.correction.fallback import fallback_response
+from sydix.correction.self_correct import self_correct
 
 
 class FakeConnector:

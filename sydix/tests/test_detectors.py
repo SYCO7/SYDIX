@@ -1,7 +1,7 @@
 import pytest
 
-from halluguard.core.interceptor import Interceptor
-from halluguard.detectors.base import DetectionResult
+from sydix.core.interceptor import Interceptor
+from sydix.detectors.base import DetectionResult
 
 
 class PassDetector:

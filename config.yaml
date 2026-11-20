@@ -20,4 +20,4 @@ correction:
 
 memory:
   enabled: true
-  database: halluguard.db
+  database: sydix.db
