@@ -1,0 +1,23 @@
+model:
+  default: ollama/llama3.2
+  ollama_url: http://localhost:11434
+  openai_compat_url: http://localhost:1234/v1
+
+detectors:
+  nli:
+    enabled: true
+    threshold: 0.7
+  self_consistency:
+    enabled: true
+    samples: 3
+    threshold: 0.67
+  confidence_probe:
+    enabled: false
+    threshold: 0.5
+
+correction:
+  max_retries: 3
+
+memory:
+  enabled: true
+  database: halluguard.db
