@@ -13,6 +13,7 @@ setup(
         "torch",
         "typer",
         "rich",
+        "PyYAML",
     ],
     entry_points={"console_scripts": ["sydix=sydix.sdk.cli:app"]},
 )

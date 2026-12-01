@@ -9,5 +9,8 @@ class SafeFallback:
 
 
 def fallback_response(reason: str = "") -> SafeFallback:
-    """Reserved for the correction implementation owner."""
-    raise NotImplementedError("Fallback correction is implemented by Phase 2")
+    answer = (
+        "I can't reliably verify this response. "
+        "Please rephrase the question or provide a reliable source."
+    )
+    return SafeFallback(answer=answer, was_corrected=True, correction_reason=reason)

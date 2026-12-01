@@ -42,6 +42,37 @@ print(response.correction_reason)
 
 For an asynchronous application, use `await guard.chat_async(prompt)`.
 
+## Configuration
+
+SYDIX loads `config.yaml` from the current directory or the package directory.
+You can also pass `config_path="path/to/config.yaml"`.
+
+## SQLite memory
+
+Enable persistent pattern memory with `memory=True` (the default). Use
+`db_path` to choose a database location:
+
+```python
+guard = SYDIX(model="ollama/llama3.2", db_path="patterns.db")
+matches = guard.pattern_store.search("telephone")
+```
+
+## Evaluation
+
+Evaluate detector predictions with standard classification metrics:
+
+```python
+from sydix import evaluate_predictions
+
+report = evaluate_predictions(
+    expected=[True, False, True],
+    predicted=[True, False, False],
+)
+print(report.result.precision)
+print(report.result.recall)
+print(report.result.f1)
+```
+
 ## CLI
 
 ```bash

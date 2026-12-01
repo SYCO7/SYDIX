@@ -11,11 +11,13 @@ class FakeConnector:
 
 @pytest.mark.asyncio
 async def test_fallback_response_is_safe():
-    with pytest.raises(NotImplementedError):
-        fallback_response("detector disagreement")
+    response = fallback_response("detector disagreement")
+    assert response.was_corrected is True
+    assert "reliably verify" in response.answer
+    assert response.correction_reason == "detector disagreement"
 
 
 @pytest.mark.asyncio
 async def test_self_correct_reprompts():
-    with pytest.raises(NotImplementedError):
-        await self_correct(FakeConnector(), "Question", "Bad answer")
+    answer = await self_correct(FakeConnector(), "Question", "Bad answer")
+    assert answer == "corrected"

@@ -1,5 +1,6 @@
 import typer
 from rich.console import Console
+from typing import Optional
 
 from .python_sdk import SYDIX
 
@@ -9,15 +10,17 @@ console = Console()
 
 @app.command()
 def run(
-    model: str = typer.Option("ollama/llama3.2", "--model"),
-    memory: str = typer.Option("on", "--memory"),
+    model: Optional[str] = typer.Option(None, "--model"),
+    memory: Optional[str] = typer.Option(None, "--memory"),
+    config: Optional[str] = typer.Option(None, "--config"),
 ):
     detector_names = ["nli", "self_consistency"]
     guard = SYDIX(
         model=model,
         detectors=detector_names,
         max_retries=3,
-        memory=memory.lower() == "on",
+        memory=None if memory is None else memory.lower() == "on",
+        config_path=config,
     )
     prompt = console.input("[bold cyan]Prompt:[/bold cyan] ")
     response = guard.chat(prompt)

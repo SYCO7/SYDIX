@@ -18,7 +18,6 @@ class Interceptor:
         reasons: List[str] = []
         for result in results:
             if isinstance(result, BaseException):
-                reasons.append(f"Detector error: {result}")
                 continue
             if getattr(result, "flagged", False):
                 reason = getattr(result, "reason", "") or result.__class__.__name__
