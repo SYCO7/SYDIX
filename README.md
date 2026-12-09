@@ -1,14 +1,43 @@
-# SYDIX
+<div align="center">
 
 ![SYDIX pixel wordmark in mint, cyan, blue, violet and pink](docs/sydix-logo.svg)
 
-Ask a model a question from a terminal menu. SYDIX compares its answers and declines to return one if they disagree. Agreement is a consistency check, not proof that the answer is true.
+# SYDIX
 
-## Start in three commands
+**Model Consistency & Hallucination Guard Console for LLMs**
 
-Install [Python 3.11+](https://www.python.org/downloads/) and [Git](https://git-scm.com/downloads/) first. Run the block for your computer. The launcher installs dependencies on its first run and opens the menu. No activation, YAML file, or administrator terminal needed.
+[![CI](https://github.com/SYCO7/SYDIX/actions/workflows/ci.yml/badge.svg)](https://github.com/SYCO7/SYDIX/actions/workflows/ci.yml)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-5eead4?style=flat-square)](https://www.python.org/downloads/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-93c5fd?style=flat-square)](LICENSE)
+[![Release v0.1.0](https://img.shields.io/badge/version-v0.1.0-c4b5fd?style=flat-square)](https://github.com/SYCO7/SYDIX/releases)
 
-**Windows (PowerShell or Command Prompt)**
+[Quick Start](#-quick-start-3-commands) · [Commands](#-command-cheat-sheet) · [Interactive Hub](#-interactive-provider-hub) · [Providers](#-supported-providers) · [Python SDK](#-use-in-python) · [Contributors](#-contributors)
+
+</div>
+
+SYDIX checks a language model's answers before showing them to you. By default, it samples multiple responses, checks consistency (and optional NLI/confidence detectors), triggers self-correction retries when configured, or withholds unreliable answers safely.
+
+> [!NOTE]
+> **Consistency is not proof:** agreement across samples catches unstable or contradictory answers, but a model can still repeat the same wrong answer. Use `--context` / `/context` when grounding against known facts.
+
+---
+
+## Why SYDIX?
+
+- **Multi-Sample Verification:** `auto` mode requires exact matches for short factual answers (`<= 5` words) and smart token + number + negation consistency for longer answers.
+- **8 Providers + Local Ollama:** Works out of the box with Groq, Ollama (no API key), OpenAI, Google Gemini, OpenRouter, NVIDIA NIM, Anthropic compatibility, or any HTTPS OpenAI-compatible server.
+- **Rich Terminal Console:** Crisp pixel wordmark, live verification spinner, latency tracking, actionable HTTP diagnostics, and session stats.
+- **RAG Grounding & Opt-In Memory:** Attach reference context on the fly (`/context` or `--context`) and optionally learn from prior flagged prompts (`memory=True`).
+- **Built-In Resilience:** Loop-aware HTTP connection pooling, bounded `429`/transient retry backoff, and strict HTTPS / credential-free URL checks.
+
+---
+
+## ⚡ Quick Start (3 Commands)
+
+**Prerequisites:** [Python 3.11+](https://www.python.org/downloads/) and [Git](https://git-scm.com/downloads/).  
+No manual virtual environment activation, YAML config, or admin terminal required — the launcher installs dependencies once and registers the `sydix` command.
+
+### Windows (PowerShell or Command Prompt)
 
 ```powershell
 git clone https://github.com/SYCO7/SYDIX.git
@@ -16,7 +45,9 @@ cd SYDIX
 .\start.cmd
 ```
 
-**macOS or Linux**
+*(You can also double-click `start.cmd` in File Explorer after cloning or extracting.)*
+
+### macOS or Linux
 
 ```sh
 git clone https://github.com/SYCO7/SYDIX.git
@@ -24,42 +55,154 @@ cd SYDIX
 ./start.sh
 ```
 
-**Already downloaded it?** Just run the last command from the SYDIX folder. On Windows you can also double-click **start.cmd** in File Explorer. If you downloaded a ZIP on macOS/Linux, extract it and use `sh start.sh`.
+*(If you downloaded a ZIP archive, extract it and run `sh start.sh`.)*
 
-**After installation, type just:**
+### Launch Anywhere After Setup
+
+Once installed, open any terminal and run:
 
 ```console
 sydix
 ```
 
-This opens the interactive **Provider Hub** without activating an environment or using a path prefix. Keep the project folder in place. If the installer adds a new Windows PATH entry, open a fresh terminal first. On macOS/Linux, if needed, add `export PATH="$HOME/.local/bin:$PATH"` to your shell profile and run it in your current shell.
+> [!TIP]
+> On Windows, open a fresh terminal if PATH was newly updated. On macOS/Linux, add `export PATH="$HOME/.local/bin:$PATH"` to your shell profile if `sydix` is not found immediately.
 
-## Your first question with Groq
+---
 
-1. Choose **1. Groq** (or type `groq`, or launch directly with `sydix --groq`). If you need a key, create one in the [Groq console](https://console.groq.com/keys).
-2. At **Groq API key (visible on screen):**, paste your key and press Enter (if `GROQ_API_KEY` is already set in your environment, press Enter to reuse it). The terminal shows a typed key as you paste it. Avoid screen sharing or screenshots; the key can remain in terminal scrollback. SYDIX does not save it to a file.
-3. At **Model ID**, press Enter for the suggested model, or enter a [Groq model ID](https://console.groq.com/docs/models) available to your account.
-4. At **Question:**, try `What is the chemical symbol for gold? Reply with the symbol only.`
-   - Use in-session commands anytime: `/help`, `/stats`, `/model` (switch model without re-entering your key), `/context` (attach RAG reference text), `/settings` (retries, memory, and `auto`/`exact`/`similarity` matching mode), `/clear`, `/back` (or blank Enter), and `/exit`.
-   - From the main **Provider Hub**, press `s` to adjust session retries/memory/mode, `h` for quick troubleshooting, `a` for project info and contributors, or `0` to exit cleanly.
+## 🧰 Command Cheat Sheet
 
-Opening the menu or entering a key doesn't send a question. By default, each question in the menu makes up to **three** calls to the selected provider. Its usual limits and charges apply. Local conversation storage is off by default.
+| Command | What it does |
+| --- | --- |
+| `sydix` | Open the interactive **Provider Hub** |
+| `sydix --groq` | Jump straight into Groq setup |
+| `sydix run` | Ask a single consistency-checked prompt (`Prompt:`) |
+| `sydix run --model ollama/llama3.2` | Run a one-shot prompt against a specific model |
+| `sydix run --context "Gold is Au."` | Ground a one-shot prompt with RAG reference text (`-c`) |
+| `sydix run --config provider.yaml --memory on` | Use a custom YAML config with flagged-pattern memory enabled |
+| `sydix credits` | Display the SYDIX wordmark and developer GitHub links |
 
-## Other ways to run
+---
 
-- **No API key:** install and start [Ollama](https://ollama.com/download), run `ollama pull llama3.2` once, then choose **2. Ollama** and accept the suggested model.
-- **Other hosted providers:** pick OpenAI, Google Gemini, OpenRouter, NVIDIA NIM, or the Anthropic compatibility endpoint (`OPENAI_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`, `NVIDIA_API_KEY`, and `ANTHROPIC_API_KEY` are auto-detected if set in your environment). Use a key and a text-chat model ID from the **same** provider. Anthropic's native Messages API and keys requiring extra workspace headers are not supported.
-- **Custom server:** choose **8**, enter a trusted OpenAI-compatible base URL, then its key (or press Enter if no key is required). The displayed host receives your questions and key. Remote URLs must use HTTPS.
-- **One-shot CLI & credits:** run `sydix run` (optionally with `--context "..."`) for a single prompt without the interactive hub, or `sydix credits` to view the SYDIX banner and developer links.
-- **Python, YAML, or automation:** see the [advanced setup and SDK guide](docs/advanced.md).
+## 🖥️ Interactive Provider Hub
 
-**Trouble connecting?** For HTTP 401/403, recheck the provider and key; for 404, check the model ID; for 429, check quota. If Ollama refuses the connection, start Ollama and check `ollama list`. If first-time installation fails, check your Python version and internet connection, then rerun the launcher.
+Run `sydix` to open the Provider Hub:
 
-## Collaborators
+```text
+┌─────────────────────────────── Provider Hub ────────────────────────────────┐
+│  Provider                             Mode    Default Model       Auth      │
+│  1. Groq                              Hosted  openai/gpt-oss-20b  API Key   │
+│  2. Ollama                            Local   llama3.2            No Key    │
+│  3. OpenAI                            Hosted  model ID            API Key   │
+│  4. Google Gemini                     Hosted  model ID            API Key   │
+│  5. OpenRouter                        Hosted  model ID            API Key   │
+│  6. NVIDIA NIM                        Hosted  model ID            API Key   │
+│  7. Anthropic (compatibility          Hosted  model ID            API Key   │
+│  endpoint)                                                                  │
+│  8. Custom OpenAI-compatible          Custom  model ID            Optional  │
+│  endpoint                                                                   │
+│  ─────────────────────────────────────────────────────────────────────────  │
+│  Actions: [s] Settings · [h] Help · [a] Contributors & About · [0] Exit     │
+│  Session defaults: retries=0 · memory=off · mode=auto · 3 checks/question   │
+└───────────────────── Select 1-8 or type provider name ──────────────────────┘
+```
 
-- [Tanmoy Mondal (@SYCO7)](https://github.com/SYCO7)
-- [Disha Das (@dishaML)](https://github.com/dishaML)
+### Hub Shortcuts
+- **`1`–`8`** (or type a name like `groq`, `ollama`, `openai`, `gemini`): Start an interactive Q&A session.
+- **`s`**: Configure session defaults — self-correction retries (`0`–`3`), local memory (`on`/`off`), and consistency mode (`auto`/`exact`/`similarity`).
+- **`h`**: View quick-start guide and HTTP troubleshooting tips.
+- **`a`**: View pipeline architecture and developer links.
+- **`0`**: Exit and print your session summary + contributor credits.
 
-## License
+### In-Session Slash Commands
+
+While chatting at `Question:`, use any of these commands:
+
+| Command | Action |
+| --- | --- |
+| `/help` | Show all session commands |
+| `/stats` | View questions checked, verified, flagged/withheld, and average latency |
+| `/model` | Switch the active model ID without re-entering your API key |
+| `/context` | Set or `clear` RAG reference context for grounded answers |
+| `/settings` | Adjust retries (`0`–`3`), memory (`on`/`off`), and mode (`auto`/`exact`/`similarity`) |
+| `/clear` | Clear the terminal and redraw the SYDIX header |
+| `/back` *(or blank Enter)* | Return to the Provider Hub |
+| `/exit` | Exit SYDIX and display session summary |
+
+---
+
+## 🌐 Supported Providers
+
+If a provider's environment variable is already set, **press Enter** at the API key prompt to reuse it automatically (keys are never saved to disk).
+
+| # | Provider | Mode | Auto-Detected Env Var | Notes |
+| --- | --- | --- | --- | --- |
+| `1` | **Groq** | Hosted | `GROQ_API_KEY` | Suggested model: `openai/gpt-oss-20b` ([keys](https://console.groq.com/keys)) |
+| `2` | **Ollama** | Local | *None needed* | Run `ollama pull llama3.2` once ([download](https://ollama.com/download)) |
+| `3` | **OpenAI** | Hosted | `OPENAI_API_KEY` | Standard OpenAI Chat Completions |
+| `4` | **Google Gemini** | Hosted | `GEMINI_API_KEY` | Gemini OpenAI-compatible endpoint |
+| `5` | **OpenRouter** | Hosted | `OPENROUTER_API_KEY` | Multi-provider model routing |
+| `6` | **NVIDIA NIM** | Hosted | `NVIDIA_API_KEY` | Hosted NIM chat endpoints |
+| `7` | **Anthropic (compat)** | Hosted | `ANTHROPIC_API_KEY` | Compatibility endpoint (native Messages headers not supported) |
+| `8` | **Custom endpoint** | Custom | `SYDIX_API_KEY` | Any OpenAI-compatible API (remote URLs must use `https://`) |
+
+---
+
+## 🐍 Use in Python
+
+```python
+from sydix import SYDIX
+
+guard = SYDIX(model="ollama/llama3.2", max_retries=1)
+
+# Standard consistency-checked chat
+reply = guard.chat("What is the chemical symbol for gold? Reply with the symbol only.")
+print(reply.answer)
+if reply.was_corrected:
+    print("Note:", reply.correction_reason)
+
+# RAG-grounded check with reference context
+grounded = guard.chat(
+    "What is the boiling point?",
+    context="At 1 atm pressure, pure water boils at 100 degrees Celsius.",
+)
+print(grounded.answer)
+```
+
+For async applications, call `await guard.chat_async(...)` and `await guard.aclose()`.  
+See the [Advanced Setup & SDK Guide](docs/advanced.md) for YAML configuration, enabling the local NLI classifier (`pip install -e ".[nli]"`), evaluation helpers (`evaluate_predictions`), and security details.
+
+---
+
+## 🛠️ Troubleshooting & Privacy
+
+| Symptom | Fix |
+| --- | --- |
+| **HTTP `401` / `403`** | Verify your API key belongs to the selected provider and has access to the model. |
+| **HTTP `404`** | Double-check the exact model ID in your provider's model catalog. |
+| **HTTP `429`** | SYDIX runs up to 3 calls per question by default (more if retries > 0). Wait briefly or check account quota. |
+| **Ollama connection refused** | Start Ollama (`ollama serve`) and confirm your model exists via `ollama list`. |
+| **Privacy & Keys** | Interactive keys live in memory only for the current session. Local SQLite memory (`sydix.db`) is **off** by default. |
+
+---
+
+## 👥 Contributors
+
+<table>
+  <tr>
+    <td align="center">
+      <a href="https://github.com/SYCO7"><strong>Tanmoy Mondal</strong></a><br />
+      <sub><code>@SYCO7</code></sub>
+    </td>
+    <td align="center">
+      <a href="https://github.com/dishaML"><strong>Disha Das</strong></a><br />
+      <sub><code>@dishaML</code></sub>
+    </td>
+  </tr>
+</table>
+
+---
+
+## 📄 License
 
 Released under the [MIT License](LICENSE).
