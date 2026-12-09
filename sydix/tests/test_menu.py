@@ -17,15 +17,14 @@ def test_menu_navigation():
 def test_groq_session(monkeypatch):
     import sys
     monkeypatch.setattr(sys.stdin, "isatty", lambda: True)
-    key_input = Mock(return_value="test-key")
-    monkeypatch.setattr(menu.getpass, "getpass", key_input)
-    answers = iter(["", "test question", ""])
-    monkeypatch.setattr("builtins.input", lambda prompt: next(answers))
+    key_input = Mock(side_effect=["test-key", "", "test question", ""])
+    monkeypatch.setattr("builtins.input", key_input)
     guard = Mock()
     guard.chat.return_value = SimpleNamespace(answer="sample", correction_reason="")
     factory = Mock(return_value=guard)
     monkeypatch.setattr(menu, "SYDIX", factory)
     menu.session("1")
+    assert key_input.call_args_list[0].args == ("Groq API key (visible on screen): ",)
     args = factory.call_args.kwargs
     assert args["connector"].base_url == "https://api.groq.com/openai/v1"
     assert args["connector"].api_key == "test-key"

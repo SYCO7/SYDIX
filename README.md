@@ -35,7 +35,7 @@ cd SYDIX
 ## Your first question with Groq
 
 1. Choose **1. Groq**. If you need a key, create one in the [Groq console](https://console.groq.com/keys).
-2. At **Groq API key (hidden):**, paste your key and press Enter. Nothing appears as you type; that's intentional. SYDIX keeps the key in this session, not in a file.
+2. At **Groq API key (visible on screen):**, paste your key and press Enter. The terminal shows the full key as you type or paste. Avoid screen sharing or screenshots; the key can remain in terminal scrollback. SYDIX does not save it to a file.
 3. At **Model ID**, press Enter for the suggested model, or enter a [Groq model ID](https://console.groq.com/docs/models) available to your account.
 4. At **Question:**, try `What is the chemical symbol for gold? Reply with the symbol only.` Ask another question, or press Enter on a blank line to return to the provider menu. Choose **0** to exit.
 

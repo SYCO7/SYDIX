@@ -1,5 +1,4 @@
 """Interactive, session-only provider selection."""
-import getpass
 import sys
 
 import httpx
@@ -37,9 +36,9 @@ def session(choice):
     if url is not None:
         typer.echo(f"{name} destination: {url}")
         if not sys.stdin.isatty():
-            typer.echo("Open an interactive terminal for hidden key entry.")
+            typer.echo("Open an interactive terminal for key entry.")
             return
-        key = getpass.getpass(f"{name} API key (hidden): ").strip()
+        key = input(f"{name} API key (visible on screen): ").strip()
         if not key and choice != "8":
             typer.echo("No key entered. Returning to menu.")
             return
