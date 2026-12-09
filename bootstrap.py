@@ -6,6 +6,8 @@ import subprocess
 import sys
 import venv
 
+from command_install import register
+
 
 def main():
     if sys.version_info < (3, 11):
@@ -23,6 +25,7 @@ def main():
         print("Installing SYDIX dependencies...", flush=True)
         subprocess.run([str(python), "-m", "pip", "install", "-e", str(root)], check=True)
         marker.write_text(version)
+    register(env)
     args = [str(python), "-m", "sydix.sdk.cli", *sys.argv[1:]]
     if os.name != "nt":
         os.execv(args[0], args)

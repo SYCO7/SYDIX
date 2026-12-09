@@ -10,7 +10,7 @@ from sydix.sdk.cli import app
 def test_menu_navigation():
     result = CliRunner().invoke(app, [], input="bad\n0\n")
     assert result.exit_code == 0
-    assert "SSSS" in result.output and "1. Groq" in result.output
+    assert "SYDIX" in result.output and "Tanmoy Mondal" in result.output and "Disha Das" in result.output and "1. Groq" in result.output
     assert "Choose a number" in result.output
 
 

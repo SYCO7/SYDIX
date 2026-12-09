@@ -130,7 +130,7 @@ Run `.\.venv\Scripts\python first_chat.py` on Windows or `.venv/bin/python first
 - **Tests:** using the same virtual environment's Python, run `python -m pip install -e ".[dev]"`, then `python -m pytest -q`. Tests need no API keys or model downloads. Build the distribution with `python -m build`.
 - **Evaluation:** `evaluate_predictions(expected, predicted)` compares boolean labels (`True` = flagged) and returns precision, recall, F1, accuracy, and confusion counts.
 
-## Contributors
+## Collaborators
 
-- [Disha (@dishaML)](https://github.com/dishaML)
-- [@SYCO7](https://github.com/SYCO7)
+- [Disha Das (@dishaML)](https://github.com/dishaML)
+- [Tanmoy Mondal (@SYCO7)](https://github.com/SYCO7)

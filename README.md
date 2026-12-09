@@ -1,12 +1,6 @@
 # SYDIX
 
-```text
-  SSSS  Y   Y  DDDD   III  X   X
- S       Y Y   D   D   I    X X
-  SSS     Y    D   D   I     X
-     S    Y    D   D   I    X X
- SSSS     Y    DDDD   III  X   X
-```
+![SYDIX pixel wordmark in mint, cyan, blue, violet and pink](docs/sydix-logo.svg)
 
 Ask a model a question from a terminal menu. SYDIX compares its answers and declines to return one if they disagree. Agreement is a consistency check, not proof that the answer is true.
 
@@ -32,6 +26,14 @@ cd SYDIX
 
 **Already downloaded it?** Just run the last command from the SYDIX folder. On Windows you can also double-click **start.cmd** in File Explorer. If you downloaded a ZIP on macOS/Linux, extract it and use `sh start.sh`.
 
+**After installation, type just:**
+
+```console
+sydix
+```
+
+This opens the menu without activating an environment or using a path prefix. Keep the project folder in place. If the installer adds a new Windows PATH entry, open a fresh terminal first. On macOS/Linux, if needed, add `export PATH="$HOME/.local/bin:$PATH"` to your shell profile and run it in your current shell.
+
 ## Your first question with Groq
 
 1. Choose **1. Groq**. If you need a key, create one in the [Groq console](https://console.groq.com/keys).
@@ -50,6 +52,7 @@ Opening the menu or entering a key doesn't send a question. Each question in the
 
 **Trouble connecting?** For HTTP 401/403, recheck the provider and key; for 404, check the model ID; for 429, check quota. If Ollama refuses the connection, start Ollama and check `ollama list`. If first-time installation fails, check your Python version and internet connection, then rerun the launcher.
 
-## Contributors
+## Collaborators
 
-[Disha (@dishaML)](https://github.com/dishaML) and [@SYCO7](https://github.com/SYCO7)
+- [Tanmoy Mondal (@SYCO7)](https://github.com/SYCO7)
+- [Disha Das (@dishaML)](https://github.com/dishaML)

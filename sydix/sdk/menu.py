@@ -8,13 +8,8 @@ from ..connectors.openai_compat import OpenAICompatConnector
 from ..connectors.transport import provider_url
 from ..core.wrapper import SYDIX
 
-BANNER = r"""
-  SSSS  Y   Y  DDDD   III  X   X
- S       Y Y   D   D   I    X X
-  SSS     Y    D   D   I     X
-     S    Y    D   D   I    X X
- SSSS     Y    DDDD   III  X   X
-"""
+from .brand import show_brand
+
 # name, base URL (None means local Ollama), suggested model
 PROVIDERS = {
     "1": ("Groq", "https://api.groq.com/openai/v1", "openai/gpt-oss-20b"),
@@ -58,7 +53,7 @@ def session(choice):
 
 
 def show_menu(start_groq=False):
-    typer.echo(BANNER)
+    show_brand()
     first = "1" if start_groq else None
     while True:
         for number, (name, _, _) in PROVIDERS.items():
