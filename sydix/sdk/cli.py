@@ -37,6 +37,7 @@ def run(
     model: Optional[str] = typer.Option(None, "--model"),
     memory: Optional[str] = typer.Option(None, "--memory"),
     config: Optional[str] = typer.Option(None, "--config"),
+    context: str = typer.Option("", "--context", "-c", help="Reference context for RAG-grounded answers."),
 ):
     """Run a single consistency-checked prompt from the terminal."""
     if memory is not None and memory.lower() not in {"on", "off"}:
@@ -56,8 +57,16 @@ def run(
         with console.status(
             f"[bold #5eead4]Checking consistency ({guard.model})...[/bold #5eead4]",
             spinner="dots",
-        ):
-            response = guard.chat(prompt)
+        ) as status:
+            def _update_status(message: str) -> None:
+                status.update(f"[bold #5eead4]{message}[/bold #5eead4]")
+
+            if context:
+                response = guard.chat(prompt, context=context, on_status=_update_status)
+            else:
+                response = guard.chat(prompt, on_status=_update_status)
+    elif context:
+        response = guard.chat(prompt, context=context)
     else:
         response = guard.chat(prompt)
     elapsed = time.perf_counter() - started

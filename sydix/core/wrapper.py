@@ -1,19 +1,20 @@
 import asyncio
 from dataclasses import dataclass
-from typing import Iterable, List, Optional
+from typing import Callable, Iterable, List, Optional
 
 from ..config import load_config
 from ..connectors.base import BaseConnector
 from ..connectors.ollama import OllamaConnector
 from ..connectors.openai_compat import OpenAICompatConnector
 from ..core.interceptor import Interceptor
+from ..correction.fallback import fallback_response
+from ..correction.rag_augment import build_rag_prompt, rag_augment
+from ..correction.self_correct import self_correct
 from ..detectors.confidence_probe import ConfidenceProbe
 from ..detectors.nli_checker import NLIChecker
 from ..detectors.self_consistency import SelfConsistency
-from ..memory.session_memory import SessionMemory
 from ..memory.pattern_store import PatternStore
-from ..correction.fallback import fallback_response
-from ..correction.self_correct import self_correct
+from ..memory.session_memory import SessionMemory
 
 
 @dataclass
@@ -97,6 +98,8 @@ class SYDIX:
                     self.connector,
                     int(settings["samples"]),
                     float(settings["threshold"]),
+                    mode=str(settings.get("mode", "auto")),
+                    similarity_threshold=float(settings.get("similarity_threshold", 0.65)),
                 ))
             elif key in {"confidence", "confidence_probe"}:
                 settings = self.config["detectors"]["confidence_probe"]
@@ -108,13 +111,63 @@ class SYDIX:
                 raise ValueError(f"Unknown detector: {name}")
         return result
 
-    async def chat_async(self, prompt: str) -> SYDIXResponse:
-        raw_answer = await self.connector.chat(prompt)
+    def _memory_caution(self, prompt: str) -> str:
+        """Build a brief system caution when prior flagged patterns exist for this topic."""
+        if not self.memory:
+            return ""
+        topic = prompt.strip()[:120]
+        if not topic:
+            return ""
+        reasons: list[str] = []
+        if self.pattern_store:
+            for entry in self.pattern_store.search(topic[:60], limit=3):
+                reason = str(entry.get("reason", "")).strip()
+                if reason and reason not in reasons:
+                    reasons.append(reason)
+        if self.session_memory:
+            lowered = topic.lower()
+            for entry in self.session_memory.all():
+                if entry.topic.lower() == lowered or lowered in entry.topic.lower():
+                    if entry.bad_claim and entry.bad_claim not in reasons:
+                        reasons.append(entry.bad_claim)
+        if not reasons:
+            return ""
+        return (
+            "Previous responses on a similar prompt were flagged for: "
+            + "; ".join(reasons[:3])
+            + ". Only state claims you can support directly."
+        )
+
+    async def aclose(self) -> None:
+        close = getattr(self.connector, "aclose", None)
+        if callable(close):
+            await close()
+
+    async def chat_async(
+        self,
+        prompt: str,
+        context: str = "",
+        on_status: Optional[Callable[[str], None]] = None,
+    ) -> SYDIXResponse:
+        if on_status:
+            on_status("Generating initial answer...")
+
+        caution = self._memory_caution(prompt)
+        effective_prompt = build_rag_prompt(prompt, context) if context.strip() else prompt
+        if context.strip():
+            raw_answer = await rag_augment(self.connector, prompt, context, system=caution)
+        elif caution:
+            raw_answer = await self.connector.chat(prompt, system=caution)
+        else:
+            raw_answer = await self.connector.chat(prompt)
+
         corrected = False
         correction_reason = ""
 
         for attempt in range(self.max_retries + 1):
-            detection = await self.interceptor.intercept(raw_answer, prompt)
+            if on_status:
+                on_status(f"Running consistency checks ({attempt + 1}/{self.max_retries + 1})...")
+            detection = await self.interceptor.intercept(raw_answer, effective_prompt)
             if not detection["flagged"]:
                 return SYDIXResponse(raw_answer, corrected, correction_reason)
 
@@ -134,15 +187,22 @@ class SYDIX:
                     safe.correction_reason,
                 )
 
-            raw_answer = await self_correct(self.connector, prompt, raw_answer)
+            if on_status:
+                on_status(f"Flagged; requesting revision ({attempt + 1}/{self.max_retries})...")
+            raw_answer = await self_correct(self.connector, effective_prompt, raw_answer)
 
         return SYDIXResponse(raw_answer, corrected, correction_reason)
 
-    def chat(self, prompt: str) -> SYDIXResponse:
+    def chat(
+        self,
+        prompt: str,
+        context: str = "",
+        on_status: Optional[Callable[[str], None]] = None,
+    ) -> SYDIXResponse:
         try:
             asyncio.get_running_loop()
         except RuntimeError:
-            return asyncio.run(self.chat_async(prompt))
+            return asyncio.run(self.chat_async(prompt, context=context, on_status=on_status))
 
         raise RuntimeError(
             "SYDIX.chat() cannot run inside an active event loop; "

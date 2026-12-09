@@ -41,13 +41,14 @@ def test_no_key_in_redirected_input():
 
 
 def test_menu_help_about_and_settings():
-    result = CliRunner().invoke(app, [], input="h\na\ns\n2\non\n0\n")
+    result = CliRunner().invoke(app, [], input="h\na\ns\n2\non\nsimilarity\n0\n")
     assert result.exit_code == 0
     assert "Quick Guide & Troubleshooting" in result.output
     assert "About SYDIX" in result.output
     assert "https://github.com/SYCO7" in result.output
     assert "https://github.com/dishaML" in result.output
     assert "Session Settings" in result.output
+    assert "mode=similarity" in result.output
     assert "Thank you for using SYDIX." in result.output
 
 
@@ -78,6 +79,8 @@ def test_session_slash_commands_and_env_key(monkeypatch):
             "",
             "",
             "/help",
+            "/context",
+            "Gold symbol is Au.",
             "What is gold?",
             "/stats",
             "/model",
@@ -103,8 +106,10 @@ def test_session_slash_commands_and_env_key(monkeypatch):
     assert factory.call_count == 2
     assert factory.call_args_list[0].kwargs["connector"].api_key == "env-secret"
     assert factory.call_args_list[1].kwargs["model"] == "llama-3.3-70b-versatile"
+    guard.chat.assert_called_once_with("What is gold?", context="Gold symbol is Au.")
     rendered = buf.getvalue()
     assert "Session Commands" in rendered
+    assert "RAG reference context set" in rendered
     assert "Verified Consistent" in rendered
     assert "Questions: 1" in rendered
 

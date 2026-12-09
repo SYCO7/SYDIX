@@ -40,8 +40,8 @@ This opens the interactive **Provider Hub** without activating an environment or
 2. At **Groq API key (visible on screen):**, paste your key and press Enter (if `GROQ_API_KEY` is already set in your environment, press Enter to reuse it). The terminal shows a typed key as you paste it. Avoid screen sharing or screenshots; the key can remain in terminal scrollback. SYDIX does not save it to a file.
 3. At **Model ID**, press Enter for the suggested model, or enter a [Groq model ID](https://console.groq.com/docs/models) available to your account.
 4. At **Question:**, try `What is the chemical symbol for gold? Reply with the symbol only.`
-   - Use in-session commands anytime: `/help`, `/stats`, `/model` (switch model without re-entering your key), `/settings`, `/clear`, `/back` (or blank Enter), and `/exit`.
-   - From the main **Provider Hub**, press `s` to adjust session retries/memory, `h` for quick troubleshooting, `a` for project info and contributors, or `0` to exit cleanly.
+   - Use in-session commands anytime: `/help`, `/stats`, `/model` (switch model without re-entering your key), `/context` (attach RAG reference text), `/settings` (retries, memory, and `auto`/`exact`/`similarity` matching mode), `/clear`, `/back` (or blank Enter), and `/exit`.
+   - From the main **Provider Hub**, press `s` to adjust session retries/memory/mode, `h` for quick troubleshooting, `a` for project info and contributors, or `0` to exit cleanly.
 
 Opening the menu or entering a key doesn't send a question. By default, each question in the menu makes up to **three** calls to the selected provider. Its usual limits and charges apply. Local conversation storage is off by default.
 
@@ -50,7 +50,7 @@ Opening the menu or entering a key doesn't send a question. By default, each que
 - **No API key:** install and start [Ollama](https://ollama.com/download), run `ollama pull llama3.2` once, then choose **2. Ollama** and accept the suggested model.
 - **Other hosted providers:** pick OpenAI, Google Gemini, OpenRouter, NVIDIA NIM, or the Anthropic compatibility endpoint (`OPENAI_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`, `NVIDIA_API_KEY`, and `ANTHROPIC_API_KEY` are auto-detected if set in your environment). Use a key and a text-chat model ID from the **same** provider. Anthropic's native Messages API and keys requiring extra workspace headers are not supported.
 - **Custom server:** choose **8**, enter a trusted OpenAI-compatible base URL, then its key (or press Enter if no key is required). The displayed host receives your questions and key. Remote URLs must use HTTPS.
-- **One-shot CLI & credits:** run `sydix run` for a single prompt without the interactive hub, or `sydix credits` to view the SYDIX banner and developer links.
+- **One-shot CLI & credits:** run `sydix run` (optionally with `--context "..."`) for a single prompt without the interactive hub, or `sydix credits` to view the SYDIX banner and developer links.
 - **Python, YAML, or automation:** see the [advanced setup and SDK guide](docs/advanced.md).
 
 **Trouble connecting?** For HTTP 401/403, recheck the provider and key; for 404, check the model ID; for 429, check quota. If Ollama refuses the connection, start Ollama and check `ollama list`. If first-time installation fails, check your Python version and internet connection, then rerun the launcher.

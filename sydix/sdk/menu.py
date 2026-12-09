@@ -71,6 +71,7 @@ class SessionSettings:
 
     max_retries: int = 0
     memory: bool = False
+    consistency_mode: str = "auto"
 
 
 def _new_stats() -> dict[str, float | int]:
@@ -143,7 +144,9 @@ def _render_provider_menu(console: Console, settings: SessionSettings) -> None:
     status_line.append(dot, style="dim")
     status_line.append(f"memory={'on' if settings.memory else 'off'}", style="#67e8f9")
     status_line.append(dot, style="dim")
-    status_line.append("3 consistency checks/question", style="dim")
+    status_line.append(f"mode={settings.consistency_mode}", style="#67e8f9")
+    status_line.append(dot, style="dim")
+    status_line.append("3 checks/question", style="dim")
 
     console.print(
         Panel(
@@ -228,7 +231,8 @@ def _configure_settings(console: Console, settings: SessionSettings) -> None:
     info = Text()
     info.append("Current session settings:\n", style="bold #5eead4")
     info.append(f"  1. Max self-correction retries : {settings.max_retries} (0 = withhold immediately, 1-3 = revise)\n")
-    info.append(f"  2. Local flagged-pattern memory: {'on' if settings.memory else 'off'} (off keeps zero local history)")
+    info.append(f"  2. Local flagged-pattern memory: {'on' if settings.memory else 'off'} (off keeps zero local history)\n")
+    info.append(f"  3. Consistency matching mode   : {settings.consistency_mode} (auto / exact / similarity)")
     console.print()
     console.print(
         Panel(
@@ -261,6 +265,15 @@ def _configure_settings(console: Console, settings: SessionSettings) -> None:
         settings.memory = False
     elif raw_mem:
         _print_notice(console, "Keeping existing memory setting (enter on or off).", style="yellow")
+
+    raw_mode = _safe_input(f"Consistency mode (auto/exact/similarity) [{settings.consistency_mode}]: ")
+    if raw_mode is None:
+        return
+    raw_mode = raw_mode.strip().lower()
+    if raw_mode in {"auto", "exact", "similarity"}:
+        settings.consistency_mode = raw_mode
+    elif raw_mode:
+        _print_notice(console, "Keeping existing mode (enter auto, exact, or similarity).", style="yellow")
     console.print()
 
 
@@ -270,6 +283,7 @@ def _render_session_header(
     url: Optional[str],
     model: str,
     settings: SessionSettings,
+    has_context: bool = False,
 ) -> None:
     unicode_mode = supports_unicode(console)
     dot = " · " if unicode_mode else " | "
@@ -287,17 +301,22 @@ def _render_session_header(
     summary.append(dot, style="dim")
     summary.append("Checks: ", style="dim")
     summary.append(
-        f"3 calls/check" if settings.max_retries == 0 else f"up to {calls} calls ({settings.max_retries} retries)",
+        f"3 calls/check ({settings.consistency_mode})"
+        if settings.max_retries == 0
+        else f"up to {calls} calls ({settings.max_retries} retries, {settings.consistency_mode})",
         style="#67e8f9",
     )
+    if has_context:
+        summary.append(dot, style="dim")
+        summary.append("RAG context: active", style="bold green")
 
     commands = Text()
     commands.append("Commands: ", style="bold #c4b5fd")
-    for idx, cmd in enumerate(("/help", "/stats", "/model", "/settings", "/clear", "/back", "/exit")):
+    for idx, cmd in enumerate(("/help", "/stats", "/model", "/context", "/settings", "/clear", "/back", "/exit")):
         if idx:
             commands.append("  ", style="dim")
         commands.append(cmd, style="bold #5eead4")
-    commands.append("  (or press Enter on blank line to return)", style="dim")
+    commands.append("  (or Enter to return)", style="dim")
 
     console.print()
     console.print(
@@ -363,7 +382,8 @@ def _render_session_help(console: Console) -> None:
     cmds.add_row("/help", "Show available session commands")
     cmds.add_row("/stats", "Show questions checked, verified, flagged, and average latency")
     cmds.add_row("/model", "Switch the active model ID without re-entering your API key")
-    cmds.add_row("/settings", "Adjust max self-correction retries (0-3) and local memory")
+    cmds.add_row("/context", "Set or clear RAG reference context for grounded answers")
+    cmds.add_row("/settings", "Adjust retries (0-3), memory (on/off), and consistency mode")
     cmds.add_row("/clear", "Clear the terminal and redraw the SYDIX header")
     cmds.add_row("/back", "Return to the provider selection menu (or press Enter)")
     cmds.add_row("/exit", "Exit SYDIX and view session summary")
@@ -388,12 +408,17 @@ def _render_stats(console: Console, stats: dict[str, float | int]) -> None:
 
 def _build_guard(model: str, url: Optional[str], key: str, settings: SessionSettings) -> SYDIX:
     connector = OpenAICompatConnector(model, url, api_key=key) if url else None
-    return SYDIX(
+    guard = SYDIX(
         model=model if url else "ollama/" + model,
         connector=connector,
         memory=settings.memory,
         max_retries=settings.max_retries,
     )
+    if settings.consistency_mode != "auto":
+        for detector in getattr(guard, "detectors", ()):
+            if hasattr(detector, "mode"):
+                detector.mode = settings.consistency_mode
+    return guard
 
 
 def _format_provider_error(exc: Exception, name: str, url: Optional[str]) -> tuple[str, str]:
@@ -487,7 +512,8 @@ def session(
         return "back"
 
     guard = _build_guard(model, url, key, settings)
-    _render_session_header(console, name, url, model, settings)
+    context_text = ""
+    _render_session_header(console, name, url, model, settings, has_context=False)
 
     while True:
         raw_question = _safe_input("Question: ")
@@ -511,7 +537,18 @@ def session(
         if command == "/clear":
             console.clear()
             show_brand(console)
-            _render_session_header(console, name, url, model, settings)
+            _render_session_header(console, name, url, model, settings, has_context=bool(context_text))
+            continue
+        if command == "/context":
+            raw_ctx = _safe_input("Reference context (type 'clear' to remove, blank to cancel): ")
+            if raw_ctx is not None:
+                cleaned_ctx = raw_ctx.strip()
+                if cleaned_ctx.lower() == "clear":
+                    context_text = ""
+                    _print_notice(console, "Cleared RAG reference context.", style="#67e8f9")
+                elif cleaned_ctx:
+                    context_text = cleaned_ctx
+                    _print_notice(console, f"RAG reference context set ({len(context_text)} chars).", style="#5eead4")
             continue
         if command == "/model":
             updated = _safe_input(f"New Model ID [{model}]: ")
@@ -523,7 +560,7 @@ def session(
         if command == "/settings":
             _configure_settings(console, settings)
             guard = _build_guard(model, url, key, settings)
-            _render_session_header(console, name, url, model, settings)
+            _render_session_header(console, name, url, model, settings, has_context=bool(context_text))
             continue
 
         started = time.perf_counter()
@@ -531,8 +568,16 @@ def session(
             with console.status(
                 f"[bold #5eead4]Checking consistency with {name} ({model})...[/bold #5eead4]",
                 spinner="dots",
-            ):
-                reply = guard.chat(question)
+            ) as status:
+                def _update_status(message: str) -> None:
+                    status.update(f"[bold #5eead4]{message}[/bold #5eead4]")
+
+                if context_text:
+                    reply = guard.chat(question, context=context_text, on_status=_update_status)
+                else:
+                    reply = guard.chat(question, on_status=_update_status)
+        elif context_text:
+            reply = guard.chat(question, context=context_text)
         else:
             reply = guard.chat(question)
         elapsed = time.perf_counter() - started

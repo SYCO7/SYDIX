@@ -12,6 +12,8 @@ detectors:
     enabled: true
     samples: 3
     threshold: 0.67
+    mode: auto
+    similarity_threshold: 0.65
   confidence_probe:
     enabled: false
     threshold: 0.5

@@ -116,3 +116,79 @@ async def test_consistency_scores_the_answer_being_returned():
     detector = SelfConsistency(Connector(), samples=3, threshold=0.6)
     verdict = await detector.detect("question", "original")
     assert verdict.flagged
+
+
+@pytest.mark.asyncio
+async def test_connector_retries_429_and_reuses_client():
+    import httpx
+    from sydix.connectors.openai_compat import OpenAICompatConnector
+
+    calls = 0
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):
+            nonlocal calls
+            calls += 1
+            length = int(self.headers["Content-Length"])
+            self.rfile.read(length)
+            if calls == 1:
+                self.send_response(429)
+                self.send_header("Retry-After", "0")
+                self.end_headers()
+                self.wfile.write(b'{"error":"rate limited"}')
+                return
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(json.dumps({"choices": [{"message": {"content": "ok"}}]}).encode())
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    thread = Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    connector = OpenAICompatConnector(
+        "fixture",
+        base_url=f"http://127.0.0.1:{server.server_port}/v1",
+        api_key="test",
+        max_attempts=3,
+        backoff_base=0.01,
+    )
+    try:
+        first = await connector.chat("hi")
+        client_id = id(connector._client)
+        second = await connector.chat("hi again")
+        assert first == "ok" and second == "ok"
+        assert calls == 3
+        assert id(connector._client) == client_id
+    finally:
+        await connector.aclose()
+        server.shutdown()
+        thread.join()
+        server.server_close()
+
+    class AuthHandler(BaseHTTPRequestHandler):
+        def do_POST(self):
+            nonlocal auth_calls
+            auth_calls += 1
+            self.rfile.read(int(self.headers["Content-Length"]))
+            self.send_response(401)
+            self.end_headers()
+
+    auth_calls = 0
+    auth_server = ThreadingHTTPServer(("127.0.0.1", 0), AuthHandler)
+    auth_thread = Thread(target=auth_server.serve_forever, daemon=True)
+    auth_thread.start()
+    auth_connector = OpenAICompatConnector(
+        "fixture",
+        base_url=f"http://127.0.0.1:{auth_server.server_port}/v1",
+        api_key="bad",
+        max_attempts=3,
+        backoff_base=0.01,
+    )
+    try:
+        with pytest.raises(httpx.HTTPStatusError):
+            await auth_connector.chat("hi")
+        assert auth_calls == 1
+    finally:
+        await auth_connector.aclose()
+        auth_server.shutdown()
+        auth_thread.join()
+        auth_server.server_close()
