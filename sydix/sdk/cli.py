@@ -1,19 +1,35 @@
-import typer
-from rich.console import Console
+"""Command-line entrypoints for SYDIX."""
+import time
 from typing import Optional
 
-from .python_sdk import SYDIX
+from rich.console import Console, Group
+from rich.panel import Panel
+from rich.rule import Rule
+from rich.text import Text
+import typer
+
+from .brand import panel_box, show_brand, supports_unicode
 from .menu import show_menu
+from .python_sdk import SYDIX
 
 app = typer.Typer(help="Run SYDIX middleware from the terminal.")
-console = Console()
+console = Console(highlight=False)
 
 
 @app.callback(invoke_without_command=True)
-def main(ctx: typer.Context, groq: bool = typer.Option(False, "--groq", help="Open the Groq menu directly.")):
+def main(
+    ctx: typer.Context,
+    groq: bool = typer.Option(False, "--groq", help="Open the Groq menu directly."),
+):
     """Inspect model answers with the configured detectors."""
     if ctx.invoked_subcommand is None:
         show_menu(start_groq=groq)
+
+
+@app.command()
+def credits():
+    """Display the SYDIX logo and developer GitHub links."""
+    show_brand(console)
 
 
 @app.command()
@@ -22,6 +38,7 @@ def run(
     memory: Optional[str] = typer.Option(None, "--memory"),
     config: Optional[str] = typer.Option(None, "--config"),
 ):
+    """Run a single consistency-checked prompt from the terminal."""
     if memory is not None and memory.lower() not in {"on", "off"}:
         raise typer.BadParameter("Use on or off", param_hint="--memory")
     guard = SYDIX(
@@ -29,12 +46,50 @@ def run(
         memory=None if memory is None else memory.lower() == "on",
         config_path=config,
     )
-    prompt = console.input("[bold cyan]Prompt:[/bold cyan] ")
-    response = guard.chat(prompt)
-    console.print(response.answer, markup=False, highlight=False)
-    console.print(f"Corrected: {response.was_corrected}")
+    try:
+        prompt = console.input("[bold #5eead4]Prompt:[/bold #5eead4] ")
+    except (EOFError, KeyboardInterrupt):
+        return
+
+    started = time.perf_counter()
+    if console.is_terminal:
+        with console.status(
+            f"[bold #5eead4]Checking consistency ({guard.model})...[/bold #5eead4]",
+            spinner="dots",
+        ):
+            response = guard.chat(prompt)
+    else:
+        response = guard.chat(prompt)
+    elapsed = time.perf_counter() - started
+
+    unicode_mode = supports_unicode(console)
+    icon = ("!" if response.was_corrected else ("✓" if unicode_mode else "[OK]"))
+    status_style = "yellow" if response.was_corrected else "green"
+    title = (
+        f"[bold {status_style}]{icon} "
+        f"{'Flagged / Corrected' if response.was_corrected else 'Verified Consistent'}"
+        f"[/bold {status_style}]"
+    )
+
+    body: list[object] = [Text(response.answer, style="bright_white")]
     if response.correction_reason:
-        console.print(response.correction_reason, markup=False, highlight=False)
+        body.append(Rule(style="dim #334155"))
+        note = Text()
+        note.append("Reason: ", style="bold yellow")
+        note.append(response.correction_reason, style="yellow")
+        body.append(note)
+
+    console.print(
+        Panel(
+            Group(*body),
+            title=title,
+            subtitle=f"[dim]{guard.model} ({elapsed:.2f}s)[/dim]",
+            box=panel_box(console),
+            border_style=status_style,
+            padding=(0, 2),
+        )
+    )
+    console.print(f"Corrected: {response.was_corrected}")
 
 
 if __name__ == "__main__":
