@@ -42,19 +42,10 @@ class NLIChecker(BaseDetector):
         if not prompt.strip() or not response.strip():
             return DetectionResult(True, 1.0, "Empty prompt or response")
 
-        try:
-            classifier = self._load_classifier()
-            scores = await asyncio.to_thread(
-                classifier,
-                f"premise: {prompt}\nhypothesis: {response}",
-                truncation=True,
-            )
-        except RuntimeError as exc:
-            return DetectionResult(
-                False,
-                0.0,
-                f"NLI checker unavailable: {exc}",
-            )
+        classifier = await asyncio.to_thread(self._load_classifier)
+        scores = await asyncio.to_thread(
+            classifier, {"text": prompt, "text_pair": response}, truncation=True
+        )
 
         if isinstance(scores, list) and scores and isinstance(scores[0], list):
             score_items = scores[0]
@@ -69,6 +60,8 @@ class NLIChecker(BaseDetector):
                 continue
             label = str(score["label"]).lower().replace("-", "_")
             normalized[label] = float(score["score"])
+        if not any("contra" in label for label in normalized):
+            raise ValueError("NLI classifier did not return a contradiction score")
         contradiction = max(
             (value for label, value in normalized.items() if "contra" in label),
             default=0.0,

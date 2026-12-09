@@ -5,7 +5,7 @@ model:
 
 detectors:
   nli:
-    enabled: true
+    enabled: false
     threshold: 0.7
     model: cross-encoder/nli-deberta-v3-base
   self_consistency:
@@ -20,5 +20,5 @@ correction:
   max_retries: 3
 
 memory:
-  enabled: true
+  enabled: false
   database: sydix.db

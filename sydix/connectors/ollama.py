@@ -1,6 +1,7 @@
 import httpx
 
 from .base import BaseConnector
+from .transport import provider_url
 
 
 class OllamaConnector(BaseConnector):
@@ -11,7 +12,7 @@ class OllamaConnector(BaseConnector):
         timeout: float = 60.0,
     ):
         self.model = model
-        self.base_url = base_url.rstrip("/")
+        self.base_url = provider_url(base_url)
         self.timeout = timeout
 
     async def chat(self, prompt: str, system: str = "") -> str:

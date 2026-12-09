@@ -1,86 +1,80 @@
 # SYDIX
 
-SYDIX is a middleware package that detects and corrects potentially hallucinated LLM responses before returning them to callers. It supports Ollama and OpenAI-compatible endpoints, concurrent detector checks, bounded retry correction, and optional local SQLite pattern memory.
+SYDIX sits between a Python application and its language model. It checks a proposed answer, asks the model to revise it if a detector flags it, and returns an abstention if the answer still fails after the configured retries. A passing check is **not** proof that an answer is true: a model can repeat the same mistake consistently.
 
-## Requirements
+## First run: local Ollama
 
-- Python 3.11+
-- Ollama for the local usage example
+Use Python 3.11 or later. From a PowerShell terminal:
 
-## Install
-
-```bash
-python -m venv .venv
-.venv\Scripts\activate
-pip install -r requirements.txt
-pip install -e .
+```powershell
+git clone https://github.com/SYCO7/SYDIX.git
+cd SYDIX
+py -3.11 -m venv .venv
+.\.venv\Scripts\python -m pip install -e .
 ```
 
-Start Ollama and pull a model:
+With Ollama installed and running on this machine, download the model once and try an interactive prompt:
 
-```bash
+```powershell
 ollama pull llama3.2
+.\.venv\Scripts\sydix run --model ollama/llama3.2
 ```
 
-## Python usage
+On macOS/Linux, use `python3 -m venv .venv`, then substitute `.venv/bin/python` and `.venv/bin/sydix` in the commands above. If the provider refuses the connection, check that Ollama is running at `http://localhost:11434` and that the model name matches `ollama list`.
+
+## Python API
 
 ```python
 from sydix import SYDIX
 
-guard = SYDIX(
-    model="ollama/llama3.2",
-    detectors=["nli", "self_consistency"],
-    max_retries=3,
-    memory=True,
-)
-
-response = guard.chat("Who invented the telephone?")
-print(response.answer)
-print(response.was_corrected)
-print(response.correction_reason)
+guard = SYDIX(model="ollama/llama3.2", max_retries=1)
+reply = guard.chat("What is the chemical symbol for gold? Reply with the symbol only.")
+print(reply.answer)
+if reply.was_corrected:
+    print(reply.correction_reason)
 ```
 
-For an asynchronous application, use `await guard.chat_async(prompt)`.
+In an async application use `await guard.chat_async(prompt)` instead. A corrected result can be a revised answer **or** the final abstention. A provider or detector error raises an exception rather than returning an unchecked answer.
 
-## Configuration
+## Configuration and providers
 
-SYDIX loads `config.yaml` from the current directory or the package directory.
-You can also pass `config_path="path/to/config.yaml"`.
+Built-in defaults do not read files from the working directory. To customize them, copy [config.yaml](config.yaml), edit only the settings you need, and pass its path with `--config` or `SYDIX(config_path=...)`. Explicit SDK arguments take precedence. For an OpenAI-compatible server, for example:
 
-## SQLite memory
-
-Enable persistent pattern memory with `memory=True` (the default). Use
-`db_path` to choose a database location:
-
-```python
-guard = SYDIX(model="ollama/llama3.2", db_path="patterns.db")
-matches = guard.pattern_store.search("telephone")
+```yaml
+model:
+  default: openai/my-model
+  openai_compat_url: https://llm.example.org/v1
+correction:
+  max_retries: 1
 ```
 
-## Evaluation
+Replace the host and model ID with those of your provider. Set `SYDIX_API_KEY` in your process environment if that endpoint requires a bearer token. Run `sydix run --config provider.yaml` from the activated environment. Only use trusted config files: the selected provider receives prompts, and an OpenAI-compatible provider receives the configured key. Plain HTTP is allowed only for loopback addresses and localhost.
 
-Evaluate detector predictions with standard classification metrics:
+| Detector | Default | What it checks |
+| --- | --- | --- |
+| Self-consistency | On | Compares the original answer to repeat samples after normalizing case and whitespace. Paraphrases can disagree. |
+| NLI | Off | Uses a local classifier to check the prompt/answer pair for contradiction. Install `python -m pip install -e ".[nli]"` and enable `detectors.nli.enabled`. The first run needs access to model weights or a populated local cache. |
+| Confidence probe | Off | Asks the same provider to judge its confidence; this is not independent evidence. |
 
-```python
-from sydix import evaluate_predictions
+Defaults use three samples and up to three corrections. With self-consistency alone, that means three provider calls on a first-pass acceptance and up to twelve if every attempt is flagged. Reduce samples or retries to limit cost. Use `detectors=[]` only when you deliberately want **no checks**.
 
-report = evaluate_predictions(
-    expected=[True, False, True],
-    predicted=[True, False, False],
-)
-print(report.result.precision)
-print(report.result.recall)
-print(report.result.f1)
+## Privacy and migration
+
+Local pattern memory is **off** by default. Turning it on (`memory=True` or `--memory on`) stores the first 120 characters of flagged prompts, detector reasons and flagged answers in an **unencrypted** SQLite database. Set `db_path` to a private location, protect backups, and avoid enabling it for sensitive conversations. Turning memory off does not erase existing files.
+
+**Upgrading from the earlier defaults:** pass your config path explicitly, opt back into memory if appropriate, and install the NLI extra if you relied on that detector. A detector outage is now an error, not a successful check.
+
+## Development and evaluation
+
+```shell
+python -m pip install -e ".[dev]"
+python -m pytest -q
+python -m build
 ```
 
-## CLI
+Tests include a local HTTP fixture for both provider protocols; they need neither model weights nor API keys. To evaluate your own labeled predictions, call `from sydix import evaluate_predictions` and pass equally sized boolean sequences (`True` means flagged). The returned `.result` includes accuracy, precision, recall, F1 and confusion counts.
 
-```bash
-sydix run --model ollama/llama3.2 --memory on
-```
+## Contributors
 
-## Development
-
-```bash
-pytest
-```
+- [Disha (@dishaML)](https://github.com/dishaML)
+- [@SYCO7](https://github.com/SYCO7)

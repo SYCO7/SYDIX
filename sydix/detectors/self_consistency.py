@@ -18,7 +18,7 @@ class SelfConsistency(BaseDetector):
             outputs.append(await self.connector.chat(prompt))
 
         normalized = [re.sub(r"\s+", " ", item.strip().lower()) for item in outputs]
-        agreement = max(normalized.count(item) for item in normalized) / len(normalized)
+        agreement = normalized.count(normalized[0]) / len(normalized)
         flagged = agreement < self.threshold
         return DetectionResult(
             flagged=flagged,

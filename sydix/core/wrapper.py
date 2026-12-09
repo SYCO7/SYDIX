@@ -40,6 +40,8 @@ class SYDIX:
             max_retries if max_retries is not None
             else int(self.config["correction"]["max_retries"])
         )
+        if type(self.max_retries) is not int or not 0 <= self.max_retries <= 10:
+            raise ValueError("max_retries must be an integer between 0 and 10")
         if memory is None:
             memory = bool(self.config["memory"]["enabled"])
         self.memory = memory
@@ -79,6 +81,8 @@ class SYDIX:
         result = []
         for item in names:
             if not isinstance(item, str):
+                if not callable(getattr(item, "detect", None)):
+                    raise ValueError("Custom detectors must implement detect()")
                 result.append(item)
                 continue
             name = item
@@ -99,6 +103,8 @@ class SYDIX:
                     self.connector,
                     float(settings["threshold"]),
                 ))
+            else:
+                raise ValueError(f"Unknown detector: {name}")
         return result
 
     async def chat_async(self, prompt: str) -> SYDIXResponse:

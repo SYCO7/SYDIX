@@ -17,10 +17,10 @@ class ConfidenceProbe(BaseDetector):
             "Is the answer well-supported and likely to be factually correct?"
         )
         verdict = (await self.connector.chat(probe)).strip().lower()
-        uncertain = "uncertain" in verdict or "not confident" in verdict
-        confident = "confident" in verdict and not uncertain
-        confidence = 0.0 if uncertain else (1.0 if confident else 0.5)
-        flagged = confidence < (1.0 - self.threshold)
+        if verdict not in {"confident", "uncertain"}:
+            raise ValueError("Confidence probe returned an invalid verdict")
+        confidence = float(verdict == "confident")
+        flagged = confidence < self.threshold
         return DetectionResult(
             flagged=flagged,
             confidence=confidence,

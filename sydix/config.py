@@ -1,3 +1,4 @@
+from copy import deepcopy
 import os
 from pathlib import Path
 from typing import Any, Dict
@@ -6,17 +7,17 @@ from typing import Any, Dict
 DEFAULT_CONFIG: Dict[str, Any] = {
     "model": {"default": "ollama/llama3.2", "ollama_url": "http://localhost:11434", "openai_compat_url": "http://localhost:1234/v1"},
     "detectors": {
-        "nli": {"enabled": True, "threshold": 0.7, "model": "cross-encoder/nli-deberta-v3-base"},
+        "nli": {"enabled": False, "threshold": 0.7, "model": "cross-encoder/nli-deberta-v3-base"},
         "self_consistency": {"enabled": True, "samples": 3, "threshold": 0.67},
         "confidence_probe": {"enabled": False, "threshold": 0.5},
     },
     "correction": {"max_retries": 3},
-    "memory": {"enabled": True, "database": "sydix.db"},
+    "memory": {"enabled": False, "database": "sydix.db"},
 }
 
 
 def _merge(base: Dict[str, Any], override: Dict[str, Any]) -> Dict[str, Any]:
-    merged = {key: value.copy() if isinstance(value, dict) else value for key, value in base.items()}
+    merged = deepcopy(base)
     for key, value in override.items():
         if isinstance(value, dict) and isinstance(merged.get(key), dict):
             merged[key] = _merge(merged[key], value)
@@ -26,23 +27,33 @@ def _merge(base: Dict[str, Any], override: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def load_config(path: str | os.PathLike[str] | None = None) -> Dict[str, Any]:
-    candidates = []
-    if path:
-        candidates.append(Path(path))
-    candidates.append(Path.cwd() / "config.yaml")
-    candidates.append(Path(__file__).resolve().parent.parent / "config.yaml")
+    if path is None:
+        return deepcopy(DEFAULT_CONFIG)
 
-    selected = next((candidate for candidate in candidates if candidate.is_file()), None)
-    if selected is None:
-        return DEFAULT_CONFIG.copy()
+    import yaml
 
-    try:
-        import yaml
-    except ImportError:
-        return DEFAULT_CONFIG.copy()
-
+    selected = Path(path)
     with selected.open("r", encoding="utf-8") as stream:
-        loaded = yaml.safe_load(stream) or {}
+        loaded = yaml.safe_load(stream)
+    if loaded is None:
+        loaded = {}
     if not isinstance(loaded, dict):
         raise ValueError(f"Configuration must be a mapping: {selected}")
+    def validate_keys(values, schema, prefix=""):
+        for key, value in values.items():
+            name = f"{prefix}{key}"
+            if key not in schema:
+                raise ValueError(f"Unknown setting: {name}")
+            expected = schema[key]
+            if isinstance(expected, dict) and isinstance(value, dict):
+                validate_keys(value, expected, name + ".")
+            elif type(value) is type(expected) or (type(expected) is float and type(value) is int):
+                if key == "threshold" and not 0 <= value <= 1:
+                    raise ValueError(f"{name} must be between 0 and 1")
+                if key == "samples" and not 1 <= value <= 10:
+                    raise ValueError(f"{name} must be between 1 and 10")
+            else:
+                raise ValueError(f"Invalid type for {name}")
+
+    validate_keys(loaded, DEFAULT_CONFIG)
     return _merge(DEFAULT_CONFIG, loaded)

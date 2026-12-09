@@ -17,9 +17,13 @@ class Interceptor:
         results = await asyncio.gather(*tasks, return_exceptions=True)
         reasons: List[str] = []
         for result in results:
-            if isinstance(result, BaseException):
-                continue
-            if getattr(result, "flagged", False):
+            if isinstance(result, asyncio.CancelledError):
+                raise result
+            if isinstance(result, Exception):
+                raise RuntimeError("Detector failed; answer withheld") from result
+            if type(getattr(result, "flagged", None)) is not bool:
+                raise RuntimeError("Invalid detector verdict; answer withheld")
+            if result.flagged:
                 reason = getattr(result, "reason", "") or result.__class__.__name__
                 reasons.append(reason)
 

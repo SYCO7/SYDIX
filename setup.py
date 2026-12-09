@@ -8,12 +8,11 @@ setup(
     python_requires=">=3.11",
     install_requires=[
         "httpx",
-        "pydantic>=2",
-        "transformers",
-        "torch",
         "typer",
         "rich",
         "PyYAML",
     ],
+    extras_require={"nli": ["transformers>=4.40,<5", "torch>=2.6", "sentencepiece", "protobuf"],
+                    "dev": ["pytest", "pytest-asyncio", "build"]},
     entry_points={"console_scripts": ["sydix=sydix.sdk.cli:app"]},
 )
