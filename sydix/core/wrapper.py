@@ -32,6 +32,7 @@ class SYDIX:
         memory: bool | None = None,
         config_path: str | None = None,
         db_path: str | None = None,
+        connector: BaseConnector | None = None,
     ):
         self.config = load_config(config_path)
         model_config = self.config["model"]
@@ -45,7 +46,7 @@ class SYDIX:
         if memory is None:
             memory = bool(self.config["memory"]["enabled"])
         self.memory = memory
-        self.connector = self._make_connector(
+        self.connector = connector if connector is not None else self._make_connector(
             self.model,
             model_config["ollama_url"],
             model_config["openai_compat_url"],

@@ -3,14 +3,17 @@ from rich.console import Console
 from typing import Optional
 
 from .python_sdk import SYDIX
+from .menu import show_menu
 
 app = typer.Typer(help="Run SYDIX middleware from the terminal.")
 console = Console()
 
 
-@app.callback()
-def main():
+@app.callback(invoke_without_command=True)
+def main(ctx: typer.Context, groq: bool = typer.Option(False, "--groq", help="Open the Groq menu directly.")):
     """Inspect model answers with the configured detectors."""
+    if ctx.invoked_subcommand is None:
+        show_menu(start_groq=groq)
 
 
 @app.command()
