@@ -115,6 +115,10 @@ def test_session_slash_commands_and_env_key(monkeypatch):
 
 
 def test_cli_credits_and_run_formatting(monkeypatch):
+    version_result = CliRunner().invoke(app, ["--version"])
+    assert version_result.exit_code == 0
+    assert "SYDIX " in version_result.output
+
     credits_result = CliRunner().invoke(app, ["credits"])
     assert credits_result.exit_code == 0
     assert "https://github.com/SYCO7" in credits_result.output

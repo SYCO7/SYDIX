@@ -1,4 +1,5 @@
 """Command-line entrypoints for SYDIX."""
+from importlib.metadata import PackageNotFoundError, version as package_version
 import time
 from typing import Optional
 
@@ -16,10 +17,28 @@ app = typer.Typer(help="Run SYDIX middleware from the terminal.")
 console = Console(highlight=False)
 
 
+def _version_callback(value: bool) -> None:
+    if value:
+        try:
+            ver = package_version("sydix")
+        except PackageNotFoundError:
+            ver = "0.1.0"
+        typer.echo(f"SYDIX {ver}")
+        raise typer.Exit()
+
+
 @app.callback(invoke_without_command=True)
 def main(
     ctx: typer.Context,
     groq: bool = typer.Option(False, "--groq", help="Open the Groq menu directly."),
+    version: bool = typer.Option(
+        False,
+        "--version",
+        "-V",
+        callback=_version_callback,
+        is_eager=True,
+        help="Show the SYDIX version and exit.",
+    ),
 ):
     """Inspect model answers with the configured detectors."""
     if ctx.invoked_subcommand is None:

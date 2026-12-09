@@ -110,7 +110,7 @@ if reply.was_corrected:
     print(reply.correction_reason)
 ```
 
-Run `.\.venv\Scripts\python first_chat.py` on Windows or `.venv/bin/python first_chat.py` on macOS/Linux. Inside an async function, use `reply = await guard.chat_async(prompt)`.
+Run `.\.venv\Scripts\python first_chat.py` on Windows or `.venv/bin/python first_chat.py` on macOS/Linux. Inside an async function, use `reply = await guard.chat_async(prompt, context=...)` and call `await guard.aclose()` when done.
 
 ## Troubleshooting
 
@@ -125,7 +125,8 @@ Run `.\.venv\Scripts\python first_chat.py` on Windows or `.venv/bin/python first
 
 ## Settings, privacy, and development
 
-- **Settings:** [config.yaml](../config.yaml) lists the defaults. Load a trusted file explicitly using `--config` or `config_path`. Self-consistency is on; the confidence probe and local NLI (contradiction) classifier are off. To enable NLI, install the `.[nli]` extra, enable `detectors.nli.enabled`, and allow the first model download.
+- **Settings:** [config.yaml](../config.yaml) lists the defaults. Load a trusted file explicitly using `--config` or `config_path`. Self-consistency is on (`mode: auto`, `similarity_threshold: 0.65`, supporting `auto`, `exact`, or `similarity`); the confidence probe and local NLI (contradiction) classifier are off. To enable NLI, install the `.[nli]` extra, enable `detectors.nli.enabled`, and allow the first model download.
+- **RAG context:** pass `--context "..."` (`-c`) to `sydix run`, use `/context` in the interactive menu, or pass `context="..."` to `guard.chat()` / `guard.chat_async()`.
 - **Privacy:** local memory is off by default. `--memory on` stores parts of flagged prompts, flagged answers, and reasons in an **unencrypted** SQLite file. Turning it off doesn't delete old records. Memory settings do not change what a hosted provider receives.
 - **Tests:** using the same virtual environment's Python, run `python -m pip install -e ".[dev]"`, then `python -m pytest -q`. Tests need no API keys or model downloads. Build the distribution with `python -m build`.
 - **Evaluation:** `evaluate_predictions(expected, predicted)` compares boolean labels (`True` = flagged) and returns precision, recall, F1, accuracy, and confusion counts.

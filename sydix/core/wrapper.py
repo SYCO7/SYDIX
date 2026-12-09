@@ -202,7 +202,13 @@ class SYDIX:
         try:
             asyncio.get_running_loop()
         except RuntimeError:
-            return asyncio.run(self.chat_async(prompt, context=context, on_status=on_status))
+            async def _run_and_close() -> SYDIXResponse:
+                try:
+                    return await self.chat_async(prompt, context=context, on_status=on_status)
+                finally:
+                    await self.aclose()
+
+            return asyncio.run(_run_and_close())
 
         raise RuntimeError(
             "SYDIX.chat() cannot run inside an active event loop; "
